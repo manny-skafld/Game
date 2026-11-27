@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="icon" href="data:,">
+<title>IRON RESCUE // PHASER ARCADE</title>
+<style>
+:root{font-family:Arial,Helvetica,sans-serif;background:#111923;color:#fff0bd}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923}
+body{display:grid;place-items:center}.cabinet{width:min(100vw,1280px);display:grid;gap:0;place-items:center}.game-shell{position:relative;width:100%;aspect-ratio:16/9;background:#0b1520;border:4px solid #152c39;box-shadow:0 0 0 3px #f3b24b,0 18px 50px #000}
+#game{width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}.hud-note{position:absolute;left:8px;bottom:6px;color:#ffd56b;font-size:10px;letter-spacing:.12em;pointer-events:none;text-shadow:2px 2px #16232b}
+.control-deck{display:none;width:100%;height:220px;background:#15222d;border-top:8px solid #e47535;padding:20px 26px;justify-content:space-between;align-items:center;box-shadow:inset 0 8px #203746}
+.dpad{width:176px;height:150px;display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(3,50px);gap:4px;place-content:center}.dpad button:nth-child(1){grid-column:2}.dpad button:nth-child(2){grid-column:1;grid-row:2}.dpad button:nth-child(3){grid-column:3;grid-row:2}.dpad button:nth-child(4){grid-column:2;grid-row:3}
+.actions{display:flex;align-items:center;gap:14px}.action{width:76px;height:76px;border-radius:50%;font-weight:900;font-size:16px}.action.fire{background:#d94b31;border-color:#ff9b52}.action.jump{background:#277e83;border-color:#70e3ca}.action.bomb{background:#a97832;border-color:#ffe073}
+.control-deck button{touch-action:none;border:3px solid #f3c861;color:#fff0bd;background:#233744;box-shadow:0 5px 0 #081118;font-weight:900;user-select:none}.control-deck button:active{transform:translateY(4px);box-shadow:none}
+@media (orientation:portrait) and (max-width:850px){body{display:block;overflow:hidden}.cabinet{height:100%;display:flex;flex-direction:column;justify-content:flex-start}.game-shell{width:100vw;flex:none}.control-deck{display:flex;height:calc(100vh - 56.25vw);min-height:220px;flex:1}.rotate-hint{display:none!important}}
+@media (orientation:landscape) and (max-width:850px){body{display:block;overflow:hidden}.cabinet{width:100vw;height:100vh;display:grid;place-items:center}.game-shell{width:min(100vw,177.78vh);height:auto;aspect-ratio:16/9;border:0;box-shadow:none}.control-deck{display:none}.hud-note{display:none}}
+.rotate-hint{display:none;position:fixed;z-index:20;inset:0;align-items:center;justify-content:center;text-align:center;padding:28px;background:rgba(9,18,26,.94);color:#fff0bd;font-family:monospace;font-weight:900;letter-spacing:.12em;font-size:16px;line-height:1.6}.rotate-hint span{display:block;border:3px solid #f3c861;padding:22px 18px;box-shadow:8px 8px 0 #081118;background:#15222d}.rotate-hint b{display:block;color:#ffd56b;font-size:28px;margin-bottom:10px}
+.serve-warning{display:none;position:fixed;z-index:30;inset:16px;align-items:center;justify-content:center;text-align:center;padding:24px;background:#15222d;color:#fff0bd;border:3px solid #f3c861;box-shadow:8px 8px 0 #081118;font:900 15px/1.6 monospace;letter-spacing:.08em}.serve-warning b{display:block;color:#ffd56b;font-size:22px;margin-bottom:12px}
+@media (max-width:520px){.control-deck{padding:10px 8px;gap:6px;justify-content:center}.dpad{width:148px;height:132px;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,42px);gap:3px}.action{width:64px;height:64px;font-size:13px}.actions{gap:7px}}
+</style>
+</head>
+<body>
+<div class="cabinet"><div class="game-shell"><div id="game"></div><div class="hud-note">IRON RESCUE // CREDIT 01 // 16-BIT ARCADE TRIBUTE</div></div>
+<div class="control-deck" id="controlDeck"><div class="dpad"><button data-key="up">▲</button><button data-key="left">◀</button><button data-key="right">▶</button><button data-key="down">▼</button></div><div class="actions"><button class="action fire" data-key="fire">FIRE</button><button class="action jump" data-key="jump">JUMP</button><button class="action bomb" data-key="bomb">BOMB</button></div></div></div>
+<div class="rotate-hint"><span><b>↻ ROTATE DEVICE</b>Hold your phone sideways<br>for the full arcade battlefield.</span></div>
+<div class="serve-warning" id="serveWarning"><span><b>OPEN IN PREVIEW</b>This game needs a web address to load its Phaser artwork.<br>Open the project Preview link instead of the downloaded index.html file.</span></div>
+<script src="assets/vendor/phaser.min.js"></script>
+<script>
+(() => {
+'use strict';
+if(location.protocol==='file:')document.getElementById('serveWarning').style.display='flex';
+const W=800,H=450,WORLD=7600,GROUND=365;
+const input={left:false,right:false,up:false,down:false,fire:false,jump:false,bomb:false};window.ironInput=input;
+const just={jump:false,bomb:false};
+const codeMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'jump',KeyZ:'jump',KeyJ:'fire',KeyX:'fire',KeyK:'bomb',KeyC:'bomb'};
+addEventListener('keydown',e=>{const k=codeMap[e.code];if(!k)return;e.preventDefault();if(!input[k]&&(k==='jump'||k==='bomb'))just[k]=true;input[k]=true});
+addEventListener('keyup',e=>{const k=codeMap[e.code];if(k)input[k]=false});
+for(const b of document.querySelectorAll('#controlDeck button')){const k=b.dataset.key;const on=e=>{e.preventDefault();if(!input[k]&&(k==='jump'||k==='bomb'))just[k]=true;input[k]=true};const off=e=>{e.preventDefault();input[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}
+ const game=new Phaser.Game({type:Phaser.AUTO,width:W,height:H,parent:'game',backgroundColor:'#efb05b',pixelArt:true,roundPixels:true,physics:{default:'arcade',arcade:{gravity:{y:1100},debug:false}},scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},scene:{preload,create,update}});window.ironGame=game;
+function preload(){
+ this.load.image('sky','assets/sprites/environment_sky.png');this.load.image('mid','assets/sprites/environment_mid.png');this.load.image('fg','assets/sprites/environment_foreground.png');
+ for(const [key,count] of [['hero',16],['rebel',18],['pow',18],['tank',12]])for(let i=0;i<count;i++)this.load.image(`${key}${String(i).padStart(2,'0')}`,`assets/sprites/${key==='tank'?'slug_tank':key+'_sheet'}_${String(i).padStart(2,'0')}.png`);
+}
+function create(){
+ this.cameras.main.setBounds(0,0,WORLD,H);this.physics.world.setBounds(0,0,WORLD,H);
+ this.bg=[];for(const [key,y,depth,scale] of [['sky',120,.08,.64],['mid',245,.2,.46],['fg',350,.42,.4]]){const im=this.add.image(0,y,key).setOrigin(0,1).setScrollFactor(depth);im.setScale(scale);this.bg.push(im)}
+ this.add.rectangle(WORLD/2,GROUND-5,WORLD,95,0x9a603c).setOrigin(.5,0).setScrollFactor(1);
+ const groundLayer=this.add.tileSprite(WORLD/2,GROUND-5,WORLD,125,'fg').setOrigin(.5,0);groundLayer.setTileScale(.4,.4);
+ this.player=this.physics.add.sprite(220,GROUND,'hero00').setOrigin(.5,1).setScale(.105);this.player.setCollideWorldBounds(true);this.player.body.setSize(260,390).setOffset(125,105);this.player.dir=1;this.player.weapon='Pistol';this.player.ammo=Infinity;this.player.lives=3;this.player.grenades=10;this.player.invuln=1.2;this.player.fireCd=0;this.player.tank=null;this.player.dead=false;
+ this.enemies=[];for(const [x,type] of [[690,'rebel'],[1120,'rebel'],[1540,'rebel'],[2060,'rebel'],[2550,'shield'],[3000,'rebel'],[3470,'rebel'],[4120,'shield'],[4680,'rebel'],[5220,'rebel'],[5850,'shield'],[6350,'rebel']])spawnEnemy.call(this,x,type);
+ this.pows=[];for(const x of [940,2260,3900,5480])this.pows.push({x,freed:false,claimed:false,run:0,sprite:this.add.image(x,GROUND,'pow00').setOrigin(.5,1).setScale(.105)});
+ this.crates=[];for(const [x,w] of [[1380,'HMG'],[2800,'Rocket'],[4550,'HMG'],[6100,'Rocket']])this.crates.push({x,w,alive:true,sprite:this.add.image(x,GROUND,'rebel06').setOrigin(.5,1).setScale(.09)});
+ this.tank={x:3240,active:true,sprite:this.add.image(3240,GROUND,'tank00').setOrigin(.5,1).setScale(.11),hp:3,cd:0};
+ this.bullets=[];this.enemyBullets=[];this.effects=[];this.score=0;this.rescued=0;this.timer=60;this.timerTick=0;this.checkpoint=0;this.boss={active:false,x:7100,hp:100,max:100,parts:3,sprite:null,cd:0};
+ this.hud=this.add.text(14,12,'',{fontFamily:'monospace',fontSize:'14px',color:'#fff0bd',stroke:'#172530',strokeThickness:4}).setScrollFactor(0);this.notice=this.add.text(W/2,55,'MISSION 1 // DUSTLINE BASE',{fontFamily:'monospace',fontSize:'16px',color:'#ffd56b',stroke:'#172530',strokeThickness:5}).setOrigin(.5).setScrollFactor(0);this.noticeT=2.5;
+ this.add.text(W/2,90,'RUN // GUN // RESCUE',{fontFamily:'monospace',fontSize:'12px',color:'#6ff2d2'}).setOrigin(.5).setScrollFactor(0);
+ this.add.text(14,H-18,'ARROWS / WASD MOVE   SPACE JUMP   J FIRE   K BOMB',{fontFamily:'monospace',fontSize:'10px',color:'#fff0bd'}).setScrollFactor(0);
+ this.cameras.main.startFollow(this.player,true,.12,.12);show.call(this,'MISSION 1 // CREDIT 01');
+}
+function spawnEnemy(x,type){const sprite=this.add.image(x,GROUND,type==='shield'?'rebel07':'rebel01').setOrigin(.5,1).setScale(.09);this.enemies.push({x,type,hp:type==='shield'?3:2,cd:Phaser.Math.FloatBetween(.5,1.6),sprite,dir:-1,dead:false})}
+function show(s){this.notice.setText(s);this.noticeT=1.5}
+function update(time,dtms){const dt=Math.min(.033,dtms/1000);if(!this.player||this.player.dead)return;const p=this.player;this.noticeT=Math.max(0,this.noticeT-dt);if(this.noticeT<=0)this.notice.setText('');p.fireCd=Math.max(0,p.fireCd-dt);p.invuln=Math.max(0,p.invuln-dt);this.timerTick+=dt;if(this.timerTick>=1){this.timer--;this.timerTick=0;if(this.timer<=0)damagePlayer(this)}
+ const dir=(input.left?-1:0)+(input.right?1:0);if(dir)p.dir=dir;p.setVelocityX(Phaser.Math.Linear(p.body.velocity.x,dir*220,Math.min(1,dt*12)));const jumpPressed=just.jump;if(jumpPressed){if(p.tank)jumpTank(this);else if(p.body.blocked.down||p.body.touching.down){p.setVelocityY(-520);p.setTexture('hero02')}}if(just.bomb)useBomb(this);if(input.fire)fire(this);
+ if(p.y>H+100)damagePlayer(this);updateEnemies.call(this,dt);updateBullets.call(this,dt);updatePows.call(this,dt);updateCrates.call(this);updateTank.call(this,dt);updateBoss.call(this,dt);updateHud.call(this);
+ if(p.x>WORLD-400&&!this.boss.active){this.boss.active=true;this.boss.sprite=this.add.image(this.boss.x,GROUND,'tank08').setOrigin(.5,1).setScale(.18);show('REBEL LAND-BATTLESHIP // OPEN FIRE')}
+ just.jump=false;just.bomb=false;
+}
+function fire(scene){const p=scene.player;if(p.fireCd>0)return;if(p.tank){scene.bullets.push({x:p.x+p.dir*55,y:p.y-48,vx:p.dir*720,vy:0,damage:1,heavy:false});p.fireCd=.09;return}if(p.weapon==='Rocket'&&p.ammo<=0){show('ROCKETS EMPTY');return}const up=input.up&&!input.down;const down=input.down&&!p.body.blocked.down;const ang=up?-Math.PI/2:down?Math.PI/2:0;scene.bullets.push({x:p.x+p.dir*28,y:p.y-42,vx:Math.cos(ang)*650*p.dir,vy:Math.sin(ang)*650,damage:p.weapon==='Rocket'?8:1,heavy:p.weapon==='Rocket'});p.fireCd=p.weapon==='HMG'?.08:p.weapon==='Rocket'?.36:.17;if(Number.isFinite(p.ammo))p.ammo--;if(p.weapon==='Rocket'&&p.ammo<=0){p.weapon='Pistol';p.ammo=Infinity}p.setTexture('hero10');}
+function useBomb(scene){const p=scene.player;if(p.tank){if(p.tank.cd>0)return;scene.bullets.push({x:p.x+p.dir*60,y:p.y-60,vx:p.dir*470,vy:-240,damage:14,heavy:true,arc:true});p.tank.cd=1.2;return}if(p.grenades<=0){show('BOMB EMPTY');return}p.grenades--;scene.bullets.push({x:p.x+p.dir*25,y:p.y-60,vx:p.dir*310,vy:-440,damage:8,heavy:true,arc:true});}
+ function updateBullets(dt){for(let i=this.bullets.length-1;i>=0;i--){const b=this.bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.arc)b.vy+=850*dt;if(b.x<0||b.x>WORLD||b.y<0||b.y>GROUND+30){this.bullets.splice(i,1);continue}for(const e of this.enemies){if(e.dead||Math.abs(e.x-b.x)>42||Math.abs((GROUND-35)-b.y)>58)continue;e.hp-=b.damage;e.sprite.setTexture('rebel11');if(e.hp<=0){e.dead=true;e.sprite.setTexture('rebel15');this.score+=e.type==='shield'?250:100}this.bullets.splice(i,1);break}if(this.boss.active&&Math.abs(this.boss.x-b.x)<170&&Math.abs(GROUND-80-b.y)<100){this.boss.hp-=b.damage;this.boss.sprite.setTexture(this.boss.hp%2?'tank11':'tank08');this.bullets.splice(i,1)}}for(let i=this.enemyBullets.length-1;i>=0;i--){const b=this.enemyBullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;if(b.x<0||b.x>WORLD||b.y<0||b.y>GROUND+20){this.enemyBullets.splice(i,1);continue}if(!this.player.tank&&Math.abs(b.x-this.player.x)<26&&Math.abs(b.y-(this.player.y-40))<46){this.enemyBullets.splice(i,1);damagePlayer(this)}}}
+function updateEnemies(dt){for(const e of this.enemies){if(e.dead)continue;e.cd-=dt;e.dir=this.player.x<e.x?-1:1;e.x+=Math.sin(this.time.now*.001+e.x)*12*dt;e.sprite.x=e.x;e.sprite.setFlipX(e.dir<0);if(e.cd<=0&&Math.abs(this.player.x-e.x)<650){this.enemyBullets.push({x:e.x,y:GROUND-55,vx:(this.player.x-e.x)>0?260:-260,vy:(this.player.y-GROUND)*2,damage:1});e.cd=e.type==='shield'?1.8:1.35}if(Math.abs(this.player.x-e.x)<35)damagePlayer(this)}}
+function updatePows(dt){for(const q of this.pows){q.sprite.x=q.x;if(!q.freed&&input.fire&&Math.abs(this.player.x-q.x)<70){q.freed=true;q.sprite.setTexture('pow02');this.rescued++;this.score+=250;show('POW FREE // TOUCH FOR SUPPLIES')}if(q.freed&&!q.claimed){q.run+=dt;q.sprite.x+=q.run*35;if(Math.abs(this.player.x-q.sprite.x)<55){q.claimed=true;this.player.weapon=Math.random()<.5?'HMG':'Rocket';this.player.ammo=this.player.weapon==='HMG'?200:30;show('WEAPON DROP // '+this.player.weapon)}}}}
+function updateCrates(){for(const c of this.crates)if(c.alive&&Math.abs(this.player.x-c.x)<45&&input.fire){c.alive=false;c.sprite.setTexture('rebel06');this.player.weapon=c.w;this.player.ammo=c.w==='HMG'?200:30;this.score+=100;show('ARMS // '+c.w+' READY')}}
+ function updateTank(dt){if(!this.tank.active)return;this.tank.cd=Math.max(0,this.tank.cd-dt);this.tank.sprite.x=this.tank.x;if(!this.player.tank&&Math.abs(this.player.x-this.tank.x)<90)this.tank.sprite.setTexture('tank03');if(!this.player.tank&&Math.abs(this.player.x-this.tank.x)<95&&just.jump){this.player.tank=true;this.player.tankRef=this.tank;this.player.x=this.tank.x;this.player.setVisible(false);this.tank.sprite.setTexture('tank03');show('SV-001 RAVAGER // ARMOR 3')}}
+ function jumpTank(scene){if(scene.player.tank){scene.player.setVelocityY(-390);scene.tank.sprite.setTexture('tank06')}}
+ function updateBoss(dt){if(!this.boss.active)return;this.boss.cd-=dt;if(this.boss.cd<=0){this.boss.cd=.8;this.enemyBullets.push({x:this.boss.x-110,y:GROUND-100,vx:-300,vy:-80,damage:1})}if(this.boss.hp<=0){show('MISSION 1 COMPLETE!');this.boss.sprite.setTexture('tank11');this.boss.active=false}}
+function damagePlayer(scene){const p=scene.player;if(p.invuln>0)return;if(p.tank){p.tank.hp--;p.invuln=1;if(p.tank.hp<=0){show('WARNING! EJECT!');p.tank=null;p.setVisible(true);p.x-=60;p.setVelocityY(-420);scene.tank.active=false}return}p.lives--;p.invuln=2;if(p.lives<=0){p.dead=true;show('GAME OVER // PRESS ENTER');return}p.x=scene.checkpoint||220;p.setVelocity(0,0);show('RESPAWN // 1UP LOST')}
+function updateHud(){const p=this.player;const arms=p.tank?'SV-001 VULCAN':p.weapon==='Pistol'?'∞':String(p.ammo);this.hud.setText(`1UP ${String(this.score).padStart(6,'0')}     ARMS ${arms}     BOMB ${p.grenades}     LIVES ${p.lives}        TIME ${String(Math.max(0,this.timer)).padStart(2,'0')}     CREDIT 01`)}
+})();
+</script>
+</body>
+</html>
